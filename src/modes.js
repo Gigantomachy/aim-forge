@@ -54,11 +54,11 @@ function wanderMover(box, sMin, sMax, accel = 16) {
     t.pos.clamp(box.min, box.max);
   };
 }
-function strafeXMover(minX, maxX, sMin, sMax, tMin, tMax, accel = 30) {
+function strafeXMover(minX, maxX, sMin, sMax, tMin, tMax, accel = 30, reverse = 0.82) {
   return (t, dt) => {
     t.sT = (t.sT ?? 0) - dt;
     if (t.sT <= 0) {
-      t.sDir = t.sDir ? (Math.random() < 0.82 ? -t.sDir : t.sDir) : Math.random() < 0.5 ? -1 : 1;
+      t.sDir = t.sDir ? (Math.random() < reverse ? -t.sDir : t.sDir) : Math.random() < 0.5 ? -1 : 1;
       t.sT = rand(tMin, tMax);
       t.sSpeed = rand(sMin, sMax);
     }
@@ -104,11 +104,11 @@ export const MODES = [
     desc: 'Static spheres appear across a wide area at different distances, so near ones look big and far ones small. Shoot one and the next appears somewhere new, never right on your crosshair.',
     options: [
       { key: 'count', label: 'Targets at once', values: [1, 2, 3, 4, 5, 6], default: 3 },
-      { key: 'size', label: 'Target size', values: ['S', 'M', 'L'], labels: ['Small', 'Medium', 'Large'], default: 'M' },
+      { key: 'size', label: 'Target size', values: [22, 30, 42], labels: ['Small', 'Medium', 'Large'], default: 30 }, // radius in cm
     ],
     create(opts) {
       const eye = new V3(...FRONT.pos);
-      const radius = { S: 0.3, M: 0.42, L: 0.55 }[opts.size] || 0.42;
+      const radius = opts.size / 100;
       const m = {
         setup(g) { for (let i = 0; i < opts.count; i++) m.spawn(g); },
         spawn(g) {
@@ -190,10 +190,18 @@ export const MODES = [
   },
   {
     id: 'strafetrack', name: 'Strafe Track', cat: 'track', short: 'ADAD sphere · beam', weapon: 'beam', timed: true, spawn: FRONT, scoring: 'tracking',
-    desc: 'A sphere strafing left and right with random direction changes and speeds. Hold fire and stay on it. Score = time on target.',
-    create() {
+    desc: 'A sphere strafing left and right with random direction changes and speeds. Hold fire and stay on it. Score = time on target. Speed sets how fast it moves; Erratic sets how often and how sharply it changes direction.',
+    options: [
+      { key: 'speed', label: 'Speed', values: ['slow', 'normal', 'fast', 'extreme'], labels: ['Slow', 'Normal', 'Fast', 'Extreme'], default: 'normal' },
+      { key: 'erratic', label: 'Erratic', values: ['smooth', 'normal', 'erratic', 'chaotic'], labels: ['Smooth', 'Normal', 'Erratic', 'Chaotic'], default: 'normal' },
+    ],
+    create(opts) {
+      // Speed: m/s range (target is 13 m away, so 1 m/s is about 4.4°/s).
+      const speed = { slow: [2, 4.5], normal: [3, 7.5], fast: [5, 10], extreme: [7, 13] }[opts.speed] || [3, 7.5];
+      // Erratic: time between direction changes (s), how hard it turns around (m/s²), chance a change is a reversal.
+      const er = { smooth: [0.7, 1.8, 14, 0.75], normal: [0.25, 1.3, 30, 0.82], erratic: [0.15, 0.7, 55, 0.85], chaotic: [0.08, 0.4, 100, 0.88] }[opts.erratic] || [0.25, 1.3, 30, 0.82];
       return {
-        setup(g) { g.addTarget(new SphereTarget(g, { radius: 0.45, pos: new V3(0, 1.9, 1), invulnerable: true, mover: strafeXMover(-10, 10, 3, 7.5, 0.25, 1.3) })); },
+        setup(g) { g.addTarget(new SphereTarget(g, { radius: 0.45, pos: new V3(0, 1.9, 1), invulnerable: true, mover: strafeXMover(-10, 10, speed[0], speed[1], er[0], er[1], er[2], er[3]) })); },
         onKill() {},
         update() {},
       };
