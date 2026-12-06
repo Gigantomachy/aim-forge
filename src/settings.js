@@ -77,7 +77,7 @@ export const DEFAULTS = {
   fov: 103, fovType: 'horizontal', renderScale: 1, showFps: true,
   crossStyle: 'cross', crossColor: '#3dff9e', crossSize: 7, crossGap: 4, crossThick: 2, crossOutline: true, crossDot: false,
   hitmarkers: true, damageNumbers: true, healthBars: true, tracers: true, decals: true,
-  targetColor: '#ff4655', botColor: '#ff8a3d',
+  targetColor: '#ff4655', botColor: '#ff8a3d', botScale: 1,
   // Audio
   volume: 0.6, hitVolume: 0.8,
 };

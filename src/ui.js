@@ -142,7 +142,7 @@ export const TABS = [
   {
     id: 'video', label: 'Video & HUD', items: [
       { key: 'fov', type: 'range', label: 'Field of view', unit: '°', min: 50, max: 130, step: 1 },
-      { key: 'fovType', type: 'select', label: 'FOV measured', options: [['horizontal', 'Horizontal'], ['vertical', 'Vertical (Battlefield-style)']] },
+      { key: 'fovType', type: 'select', label: 'FOV measured', help: 'CoD and Battlefield 6 both use horizontal. Match your in-game value so targets look the same size', options: [['horizontal', 'Horizontal'], ['vertical', 'Vertical (older Battlefield games)']] },
       { key: 'renderScale', type: 'range', label: 'Render scale', min: 0.5, max: 2, step: 0.05 },
       { key: 'showFps', type: 'toggle', label: 'Show FPS' },
       { type: 'header', label: 'Crosshair' },
@@ -162,6 +162,7 @@ export const TABS = [
       { key: 'decals', type: 'toggle', label: 'Bullet holes' },
       { key: 'targetColor', type: 'color', label: 'Sphere color', help: 'Applies to new targets' },
       { key: 'botColor', type: 'color', label: 'Bot color', help: 'Applies to new targets' },
+      { key: 'botScale', type: 'range', label: 'Bot size', unit: '×', help: '1.0 is a 1.83 m soldier with gear, roughly a CoD or Battlefield player. Scales the hitbox too', min: 0.8, max: 1.4, step: 0.05 },
     ],
   },
   {

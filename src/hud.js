@@ -140,7 +140,7 @@ export class Hud {
     if (s.healthBars) {
       for (const t of g.targets) {
         if (t.kind !== 'bot' || !t.alive || t.invulnerable) continue;
-        const p = proj(t.pos.x, t.pos.y + 2.0, t.pos.z);
+        const p = proj(t.pos.x, t.barY(), t.pos.z);
         if (!p) continue;
         const w = 46 * d, h = 5 * d;
         c.fillStyle = 'rgba(0,0,0,.55)';

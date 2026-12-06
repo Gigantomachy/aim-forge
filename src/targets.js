@@ -5,9 +5,40 @@ import { ARENA } from './world.js';
 const WHITE = new THREE.Color(1, 1, 1);
 let SPHERE_GEO = null;
 
-// Humanoid hitbox (metres, relative to feet).
-export const BOT = { headY: 1.62, headR: 0.13, capA: 0.36, capB: 1.28, capR: 0.27, chestY: 1.2 };
-let CAPSULE_GEO = null, HEAD_GEO = null, VISOR_GEO = null;
+// ---- Bot body ----
+// Metres at bot size 1.0, measured from the feet, bot facing -Z (+X is its right). About 1.83 m tall with
+// the helmet and 0.6 m across the shoulders, roughly a CoD / Battlefield soldier. Every part is drawn AND
+// used as a hitbox: [zone, ax, ay, az, bx, by, bz, radius]. A part whose two ends match is a sphere.
+const PARTS = [
+  ['body', 0, 0.98, 0, 0, 1.36, 0, 0.22], // torso
+  ['body', -0.21, 1.45, 0, 0.21, 1.45, 0, 0.1], // shoulders
+  ['body', -0.11, 0.86, 0, -0.12, 0.1, 0.02, 0.1], // legs
+  ['body', 0.11, 0.86, 0, 0.12, 0.1, -0.02, 0.1],
+  ['body', -0.29, 1.43, 0, -0.13, 1.15, -0.32, 0.07], // arms, reaching forward to the rifle
+  ['body', 0.29, 1.43, 0, 0.08, 1.2, -0.38, 0.07],
+  ['head', 0, 1.68, 0, 0, 1.68, 0, 0.125], // head
+];
+const CHEST_Y = 1.2, HEAD_Y = 1.68, BAR_Y = 2.05;
+let PART_GEO = null, GEAR_GEO = null;
+
+function botGeometry() {
+  if (PART_GEO) return;
+  const up = new THREE.Vector3(0, 1, 0);
+  PART_GEO = PARTS.map(([, ax, ay, az, bx, by, bz, r]) => {
+    const a = new THREE.Vector3(ax, ay, az), b = new THREE.Vector3(bx, by, bz), len = a.distanceTo(b);
+    const geo = len < 1e-6 ? new THREE.SphereGeometry(r, 22, 16) : new THREE.CapsuleGeometry(r, len, 6, 16);
+    if (len >= 1e-6) geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, b.clone().sub(a).normalize()));
+    geo.translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+    return geo;
+  });
+  // Visual-only gear (no hitbox): helmet dome, visor, plate carrier, rifle.
+  GEAR_GEO = {
+    helmet: new THREE.SphereGeometry(0.138, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    visor: new THREE.BoxGeometry(0.19, 0.055, 0.05),
+    vest: new THREE.BoxGeometry(0.48, 0.44, 0.34),
+    rifle: new THREE.BoxGeometry(0.06, 0.09, 0.62),
+  };
+}
 
 class BaseTarget {
   constructor(game, color) {
@@ -77,14 +108,13 @@ export class SphereTarget extends BaseTarget {
   }
 }
 
-// Capsule-body bot with a head hitbox. AI: 'strafe' (ADAD around an anchor), 'roam', 'static'.
+// Soldier-shaped bot. AI: 'strafe' (ADAD around an anchor), 'roam', 'static'.
 export class Humanoid extends BaseTarget {
   constructor(game, { pos, hp = 100, color, ai = 'strafe', anchor, range = 6, speed = [4, 6], switchT = [0.25, 0.9], jumpChance = 0, invulnerable = false } = {}) {
     super(game, color ?? game.settings.botColor);
     this.kind = 'bot';
     this.hp = this.maxHp = hp;
     this.invulnerable = invulnerable;
-    this.assistRadius = 0.45;
     this.pos.copy(pos);
     this.anchor = (anchor ?? pos).clone();
     Object.assign(this, { ai, range, speedR: speed, switchT, jumpChance });
@@ -95,37 +125,54 @@ export class Humanoid extends BaseTarget {
     this.waypoint = null;
     this.wait = 0;
 
-    if (!CAPSULE_GEO) {
-      CAPSULE_GEO = new THREE.CapsuleGeometry(BOT.capR, BOT.capB - BOT.capA, 6, 16);
-      HEAD_GEO = new THREE.SphereGeometry(BOT.headR, 24, 16);
-      VISOR_GEO = new THREE.BoxGeometry(0.2, 0.06, 0.06);
-    }
+    botGeometry();
     const grp = new THREE.Group();
-    const body = new THREE.Mesh(CAPSULE_GEO, this.mat);
-    body.position.y = (BOT.capA + BOT.capB) / 2;
-    grp.add(body);
-    const head = new THREE.Mesh(HEAD_GEO, this.mat);
-    head.position.y = BOT.headY;
-    grp.add(head);
-    this.visorMat = new THREE.MeshBasicMaterial({ color: 0x14161c });
-    const visor = new THREE.Mesh(VISOR_GEO, this.visorMat);
-    visor.position.set(0, BOT.headY + 0.015, -BOT.headR * 0.85);
-    grp.add(visor);
+    for (const geo of PART_GEO) grp.add(new THREE.Mesh(geo, this.mat));
+    this.gearMat = new THREE.MeshStandardMaterial({ color: this.baseColor.clone().multiplyScalar(0.5), roughness: 0.75 });
+    this.darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1d24, roughness: 0.6, metalness: 0.3 });
+    const add = (geo, mat, x, y, z, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; grp.add(m); };
+    add(GEAR_GEO.helmet, this.gearMat, 0, HEAD_Y + 0.01, 0);
+    add(GEAR_GEO.visor, this.darkMat, 0, HEAD_Y, -0.115);
+    add(GEAR_GEO.vest, this.gearMat, 0, 1.22, 0);
+    add(GEAR_GEO.rifle, this.darkMat, 0.02, 1.2, -0.44, 0.08);
     this.mesh = grp;
-    this.mesh.position.copy(this.pos);
-    this._a = new THREE.Vector3(); this._b = new THREE.Vector3(); this._h = new THREE.Vector3();
+
+    this.hb = PARTS.map(([zone, ax, ay, az, bx, by, bz]) => ({ zone, sphere: ax === bx && ay === by && az === bz, a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0 }));
+    this.scale = 1;
+    this.facing = 0;
+    this.refreshBody();
   }
 
-  aimPoint(pref, out) { return out.set(this.pos.x, this.pos.y + (pref === 'head' ? BOT.headY : BOT.chestY), this.pos.z); }
-  centerPos(out) { return out.set(this.pos.x, this.pos.y + 1.0, this.pos.z); }
-  headPos(out) { return out.set(this.pos.x, this.pos.y + BOT.headY, this.pos.z); }
+  // Size, facing and world-space hitboxes for the current position.
+  refreshBody() {
+    this.scale = this.g.settings.botScale || 1;
+    this.assistRadius = 0.45 * this.scale;
+    const p = this.g.player.pos;
+    this.facing = Math.atan2(-(p.x - this.pos.x), -(p.z - this.pos.z));
+    const s = this.scale, c = Math.cos(this.facing), sn = Math.sin(this.facing), o = this.pos;
+    const set = (v, x, y, z) => v.set(o.x + (x * c + z * sn) * s, o.y + y * s, o.z + (-x * sn + z * c) * s);
+    PARTS.forEach((pt, i) => {
+      const h = this.hb[i];
+      set(h.a, pt[1], pt[2], pt[3]);
+      set(h.b, pt[4], pt[5], pt[6]);
+      h.r = pt[7] * s;
+    });
+  }
+
+  aimPoint(pref, out) { return out.set(this.pos.x, this.pos.y + (pref === 'head' ? HEAD_Y : CHEST_Y) * this.scale, this.pos.z); }
+  centerPos(out) { return out.set(this.pos.x, this.pos.y + 1.0 * this.scale, this.pos.z); }
+  headPos(out) { return out.set(this.pos.x, this.pos.y + HEAD_Y * this.scale, this.pos.z); }
+  barY() { return this.pos.y + BAR_Y * this.scale; }
 
   intersect(o, d) {
-    this._h.set(this.pos.x, this.pos.y + BOT.headY, this.pos.z);
-    const th = raySphere(o, d, this._h, BOT.headR);
-    this._a.set(this.pos.x, this.pos.y + BOT.capA, this.pos.z);
-    this._b.set(this.pos.x, this.pos.y + BOT.capB, this.pos.z);
-    const tb = rayCapsule(o, d, this._a, this._b, BOT.capR);
+    let tb = -1, th = -1;
+    for (const h of this.hb) {
+      const t = h.sphere ? raySphere(o, d, h.a, h.r) : rayCapsule(o, d, h.a, h.b, h.r);
+      if (t <= 0) continue;
+      if (h.zone === 'head') { if (th < 0 || t < th) th = t; }
+      else if (tb < 0 || t < tb) tb = t;
+    }
+    // A shot that clips the shoulders right below the head still counts as a headshot.
     if (th > 0 && (tb < 0 || th <= tb + 0.05)) return { t: th, zone: 'head' };
     if (tb > 0) return { t: tb, zone: 'body' };
     return null;
@@ -135,7 +182,6 @@ export class Humanoid extends BaseTarget {
     const p = this.g.player.pos;
     const tx = p.x - this.pos.x, tz = p.z - this.pos.z;
     const tl = Math.hypot(tx, tz) || 1;
-    this.mesh.rotation.y = Math.atan2(-tx, -tz);
     let wx = 0, wz = 0;
     if (dt > 0 && this.ai === 'strafe') {
       this.timer -= dt;
@@ -176,11 +222,12 @@ export class Humanoid extends BaseTarget {
         if (this.pos.y <= 0) { this.pos.y = 0; this.vy = 0; }
       }
     }
+    this.refreshBody();
     this.updateMaterial(dt);
     this.mesh.position.copy(this.pos);
-    const s = 0.6 + 0.4 * easeOut(this.spawnAnim);
-    this.mesh.scale.set(s, s, s);
+    this.mesh.rotation.y = this.facing;
+    this.mesh.scale.setScalar(this.scale * (0.6 + 0.4 * easeOut(this.spawnAnim)));
   }
 
-  dispose() { super.dispose(); this.visorMat.dispose(); }
+  dispose() { super.dispose(); this.gearMat.dispose(); this.darkMat.dispose(); }
 }
