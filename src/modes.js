@@ -100,25 +100,33 @@ function respawner(spawn) {
 
 export const MODES = [
   {
-    id: 'sixpack', name: 'Six Pack', cat: 'click', short: '6 static spheres · grid', weapon: 'laserSemi', timed: true, spawn: FRONT, scoring: 'kills',
-    desc: 'Six static spheres on a grid. Shoot one and another appears somewhere else. Pure click speed and precision.',
-    create() {
-      let cells = [], used = new Set();
+    id: 'scattershot', name: 'Scatter Shot', cat: 'click', short: 'Spheres at mixed depths', weapon: 'laserSemi', timed: true, spawn: FRONT, scoring: 'kills',
+    desc: 'Static spheres appear across a wide area at different distances, so near ones look big and far ones small. Shoot one and the next appears somewhere new, never right on your crosshair.',
+    options: [
+      { key: 'count', label: 'Targets at once', values: [1, 2, 3, 4, 5, 6], default: 3 },
+      { key: 'size', label: 'Target size', values: ['S', 'M', 'L'], labels: ['Small', 'Medium', 'Large'], default: 'M' },
+    ],
+    create(opts) {
+      const eye = new V3(...FRONT.pos);
+      const radius = { S: 0.3, M: 0.42, L: 0.55 }[opts.size] || 0.42;
       const m = {
-        setup(g) {
-          const eye = new V3(...FRONT.pos);
-          for (const p of [-5, 1, 7, 13]) for (const y of [-16, -8, 0, 8, 16]) cells.push(pointAt(eye, y, p, 14));
-          for (let i = 0; i < 6; i++) m.spawn(g, -1);
+        setup(g) { for (let i = 0; i < opts.count; i++) m.spawn(g); },
+        spawn(g) {
+          // Random spot in a ~76° x 27° window, 7-24 m away. Prefer spots at least 7° from the
+          // crosshair and 10° from other targets; keep the best candidate if none fully qualifies.
+          let best = null, bestScore = -1;
+          for (let k = 0; k < 50; k++) {
+            const p = pointAt(eye, rand(-38, 38), rand(-7, 20), rand(7, 24));
+            if (p.y < radius + 0.15) continue;
+            let dOther = Infinity;
+            for (const t of g.targets) if (t.alive) dOther = Math.min(dOther, angleBetween(eye, t.pos, p));
+            const score = Math.min(angleFromAim(g, p) / (7 * DEG), dOther / (10 * DEG));
+            if (score > bestScore) { bestScore = score; best = p; }
+            if (score >= 1) break;
+          }
+          g.addTarget(new SphereTarget(g, { radius, pos: best || pointAt(eye, 0, 5, 12) }));
         },
-        spawn(g, exclude) {
-          const free = cells.map((_, i) => i).filter((i) => !used.has(i) && i !== exclude);
-          const i = pick(free);
-          used.add(i);
-          const t = new SphereTarget(g, { radius: 0.42, pos: cells[i] });
-          t.cell = i;
-          g.addTarget(t);
-        },
-        onKill(g, t) { used.delete(t.cell); m.spawn(g, t.cell); },
+        onKill(g) { m.spawn(g); },
         update() {},
       };
       return m;
@@ -285,3 +293,17 @@ export const MODES = [
     },
   },
 ];
+
+// Per-mode options (e.g. target count). Saved in settings.modeOpts[modeId].
+export function modeOpts(def, s) {
+  const saved = (s.modeOpts && s.modeOpts[def.id]) || {};
+  const o = {};
+  for (const opt of def.options || []) o[opt.key] = opt.values.includes(saved[opt.key]) ? saved[opt.key] : opt.default;
+  return o;
+}
+
+// Short signature so personal bests with different options are kept apart.
+export function optSig(def, opts) {
+  if (!def.options) return '';
+  return def.options.map((opt) => `${opt.key}=${opts[opt.key]}`).join(',');
+}

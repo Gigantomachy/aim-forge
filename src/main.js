@@ -7,7 +7,7 @@ import { AimAssist } from './aimassist.js';
 import { Hud } from './hud.js';
 import { UI } from './ui.js';
 import { Sfx } from './audio.js';
-import { MODES } from './modes.js';
+import { MODES, modeOpts, optSig } from './modes.js';
 import { recordRun } from './stats.js';
 import { DEG, clamp, lerp, dirFromAngles, easeInOut } from './util.js';
 
@@ -43,6 +43,8 @@ class Game {
     this.lastInput = 'mouse';
     this.inputActive = false;
     this.mouseMovedAt = 0;
+    this.mouseSwitchAcc = 0;
+    this.mouseSwitchT = 0;
     this.padLook = { boostT: 0 };
     this.padMove = { x: 0, y: 0 };
     this.onTargetNow = false;
@@ -111,7 +113,22 @@ class Game {
     this.sfx.setVolume(this.settings.volume, this.settings.hitVolume);
   }
 
-  setInput(kind) { this.lastInput = kind; }
+  // Last input wins: switching device drops whatever the other one was holding.
+  setInput(kind) {
+    if (this.lastInput === kind) return;
+    this.lastInput = kind;
+    this.weapon.fireHeld = false;
+    this.weapon.adsHeld = false;
+    this.padMove.x = this.padMove.y = 0;
+    this.padLook.boostT = 0;
+    this.mouseSwitchAcc = 0;
+  }
+
+  setModeOpt(id, key, value) {
+    const all = { ...this.settings.modeOpts };
+    all[id] = { ...(all[id] || {}), [key]: value };
+    this.setSetting('modeOpts', all);
+  }
 
   // ---------- helpers ----------
   isPlaying() { return this.state === 'playing' || this.state === 'countdown'; }
@@ -232,7 +249,16 @@ class Game {
   onMouseLook(dx, dy) {
     if (!this.isPlaying()) return;
     const s = this.settings;
-    this.lastInput = 'mouse';
+    if (this.lastInput !== 'mouse') {
+      // Mouse movement is ignored while the controller is in use, unless it is a deliberate move
+      // (about 3 mm of travel in one quick burst). Clicks always switch immediately.
+      const now = performance.now();
+      if (now - this.mouseSwitchT > 150) this.mouseSwitchAcc = 0;
+      this.mouseSwitchT = now;
+      this.mouseSwitchAcc += Math.abs(dx) + Math.abs(dy);
+      if (this.mouseSwitchAcc < s.mouseDpi * 0.12) return;
+      this.setInput('mouse');
+    }
     this.mouseMovedAt = performance.now();
     let k = mouseDegPerCount(s) * DEG * this.adsSens(s.mouseAdsMult);
     if (this.aa.active) k *= this.aa.slowMult;
@@ -240,16 +266,18 @@ class Game {
     this.player.pitch = clamp(this.player.pitch - dy * k * s.mouseVertMult * (s.mouseInvertY ? -1 : 1), -89 * DEG, 89 * DEG);
   }
 
-  onMenuMouse() { if (!this.isPlaying()) this.lastInput = 'mouse'; }
+  onMenuMouse() { if (!this.isPlaying()) this.setInput('mouse'); }
 
   onFire(down, src) {
-    if (src && down) this.lastInput = src;
+    if (src && down) this.setInput(src);
+    if (src && src !== this.lastInput) return; // a release from the device we're ignoring
     if (this.isPlaying()) this.weapon.setFire(down);
     else if (!down) this.weapon.fireHeld = false;
   }
 
   onAds(down, src) {
-    if (src && down) this.lastInput = src;
+    if (src && down) this.setInput(src);
+    if (src && src !== this.lastInput) return;
     const s = this.settings, w = this.weapon;
     if (!s.adsEnabled) { w.adsHeld = false; return; }
     if (!this.isPlaying()) { if (!down) w.adsHeld = false; return; }
@@ -261,6 +289,7 @@ class Game {
 
   onKey(e) {
     if (this.isPlaying()) {
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR'].includes(e.code)) this.setInput('mouse');
       if (e.code === 'KeyR') this.weapon.startReload();
       else if (e.code === 'KeyT') this.restart();
       else if ((e.code === 'Escape' || e.code === 'KeyP') && !this.input.locked) this.pause();
@@ -295,7 +324,8 @@ class Game {
     this.weapon.equip(resolveWeapon(s, def.weapon));
     this.weapon.fireHeld = false;
     this.weaponDirty = false;
-    this.mode = def.create();
+    this.modeOpts = modeOpts(def, s);
+    this.mode = def.create(this.modeOpts);
     this.mode.setup(this);
     this.duration = def.timed ? s.duration : Infinity;
     this.state = 'countdown';
@@ -362,7 +392,7 @@ class Game {
       score, acc, beam, kills: st.kills, shots: st.shots, hits: st.hits, hsPct: st.hits ? st.headshots / st.hits : 0,
       onTargetPct: st.onTarget / el, ttk: avg(st.ttk), reaction: avg(st.reaction), kpm: (st.kills / el) * 60,
       anyBot: st.botKills > 0 || def.cat === 'combat', weapon: w.name || 'Weapon', input,
-      key: `${def.id}|${this.duration}|${input}`, date: Date.now(),
+      key: [def.id, this.duration, input, optSig(def, this.modeOpts || {})].filter((x) => x !== '').join('|'), date: Date.now(),
     };
   }
 
@@ -395,11 +425,19 @@ class Game {
     this.padMove.x = this.padMove.y = 0;
     if (!pad) return;
     const s = this.settings, ax = pad.axes;
+    if (this.lastInput !== 'gamepad') {
+      // The controller is ignored while the mouse is in use. A resting or drifting stick never takes over:
+      // it needs a button press or a stick pushed past halfway.
+      let wake = Math.hypot(ax[0] || 0, ax[1] || 0) > 0.5 || Math.hypot(ax[2] || 0, ax[3] || 0) > 0.5;
+      for (let i = 0; i < Math.min(18, pad.buttons.length) && !wake; i++) if (pad.pressed(i)) wake = true;
+      if (!wake) return;
+      this.setInput('gamepad');
+    }
     const r = stickLook(ax[2] || 0, ax[3] || 0, s, this.padLook, dt);
-    if (r.mag > 0) { this.lastInput = 'gamepad'; this.inputActive = true; }
+    if (r.mag > 0) this.inputActive = true;
     if (r.x || r.y) {
       let k = this.adsSens(s.padAdsMult);
-      if (this.aa.active && this.lastInput === 'gamepad') k *= this.aa.slowMult;
+      if (this.aa.active) k *= this.aa.slowMult;
       this.player.yaw -= r.x * k * dt * DEG;
       this.player.pitch = clamp(this.player.pitch - r.y * k * dt * DEG * (s.padInvertY ? -1 : 1), -89 * DEG, 89 * DEG);
     }
@@ -408,22 +446,21 @@ class Game {
       const m = Math.min(1, (lm - s.padMoveDz) / (1 - s.padMoveDz));
       this.padMove.x = (lx / lm) * m;
       this.padMove.y = (ly / lm) * m;
-      this.lastInput = 'gamepad';
     }
     const fireB = s.padLayout === 'bumpers' ? 5 : 7, adsB = s.padLayout === 'bumpers' ? 4 : 6;
     if (pad.pressed(fireB)) this.onFire(true, 'gamepad'); else if (pad.released(fireB)) this.onFire(false, 'gamepad');
     if (pad.pressed(adsB)) this.onAds(true, 'gamepad'); else if (pad.released(adsB)) this.onAds(false, 'gamepad');
-    if (pad.pressed(2)) { this.lastInput = 'gamepad'; this.weapon.startReload(); }
-    if (pad.pressed(9)) { this.lastInput = 'gamepad'; this.pause(); return; }
-    if (pad.pressed(8)) { this.lastInput = 'gamepad'; this.restart(); }
+    if (pad.pressed(2)) this.weapon.startReload();
+    if (pad.pressed(9)) { this.pause(); return; }
+    if (pad.pressed(8)) this.restart();
   }
 
   updateMovement(dt) {
     const p = this.player;
     if (!this.modeDef.allowMove) { p.vel.set(0, 0, 0); return; }
-    const k = this.input.keys;
-    let mx = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0) + this.padMove.x;
-    let mf = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0) - this.padMove.y;
+    const kb = this.lastInput === 'mouse', key = (c) => (kb && this.input.keys.has(c) ? 1 : 0);
+    let mx = key('KeyD') - key('KeyA') + this.padMove.x;
+    let mf = key('KeyW') - key('KeyS') - this.padMove.y;
     const m = Math.hypot(mx, mf);
     if (m > 1) { mx /= m; mf /= m; }
     if (m > 0.05) this.inputActive = true;

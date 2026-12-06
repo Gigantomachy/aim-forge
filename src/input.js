@@ -67,7 +67,7 @@ export class Input {
     });
     document.addEventListener('mousedown', (e) => {
       if (!this.locked) {
-        if (e.target === canvas && game.isPlaying() && e.button === 0) this.lock();
+        if (e.target === canvas && game.isPlaying() && e.button === 0) { game.setInput('mouse'); this.lock(); }
         return;
       }
       if (e.button === 0) game.onFire(true, 'mouse');

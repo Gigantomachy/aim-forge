@@ -44,21 +44,22 @@
         <h2 id="md-name"></h2>
         <p id="md-desc"></p>
         <div id="md-tags" class="tags"></div>
+        <div id="md-options" class="md-options"></div>
         <div class="md-section" id="md-duration"><label>Duration</label><div class="chips" id="md-chips"></div></div>
         <div class="md-section">
-          <label>Quick setup</label>
-          <div class="qrow"><span>Loadout weapon</span><select id="q-weapon"></select></div>
-          <div class="qrow"><span>Trainer modes use laser/beam</span><label class="switch"><input type="checkbox" id="q-modeweap"><span></span></label></div>
-          <div class="qrow"><span>Recoil</span><label class="switch"><input type="checkbox" id="q-recoil"><span></span></label></div>
-          <div class="qrow"><span>Aim assist</span><select id="q-aa"></select></div>
+          <label>Setup</label>
+          <div class="qrow" id="qr-loadout"><span>Use loadout weapon<small>Applies to all click, switching and tracking modes</small></span><label class="switch"><input type="checkbox" id="q-loadout"><span></span></label></div>
+          <div class="qrow" id="qr-weapon"><span>Loadout weapon</span><select id="q-weapon"></select></div>
+          <div class="qrow" id="qr-recoil"><span>Recoil</span><label class="switch"><input type="checkbox" id="q-recoil"><span></span></label></div>
+          <div class="qrow"><span id="q-aa-label">Aim assist</span><select id="q-aa"></select></div>
         </div>
         <div class="md-section"><label>Personal bests</label><div id="md-pb" class="pbs"></div></div>
         <button id="start-btn" class="btn primary big">Start</button>
       </aside>
     </div>
     <footer class="hints">
-      <span><kbd>Mouse</kbd> left fire · right aim · Esc pause · R reload · T restart · WASD move</span>
-      <span><kbd>DualSense</kbd> R2 fire · L2 aim · □ reload · Options pause · Create restart · ✕ select · ○ back</span>
+      <span><kbd>Mouse</kbd> <span id="hint-mouse"></span></span>
+      <span><kbd>Controller</kbd> <span id="hint-pad"></span></span>
     </footer>
   </div>
 </div>

@@ -20,7 +20,7 @@ Settings and personal bests are saved in your browser.
 
 ## Modes
 
-- **Click Timing:** Six Pack, Micro Spheres
+- **Click Timing:** Scatter Shot, Micro Spheres
 - **Target Switching:** Beam Swarm, Wide Switching
 - **Tracking:** Strafe Track, Full Circle
 - **Combat:** Strafe Duel, Bot Rush (strafing bots, using your loadout weapon)

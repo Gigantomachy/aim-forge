@@ -56,7 +56,8 @@ export const AA_PRESETS = {
 
 export const DEFAULTS = {
   duration: 60,
-  lastMode: 'sixpack',
+  lastMode: 'scattershot',
+  modeOpts: {},
   // Mouse
   mouseSensMode: 'game', mouseGame: 'cs2', mouseSens: 1.6, mouseCm360: 32.5, mouseDpi: 800,
   mouseVertMult: 1, mouseAdsMult: 1, mouseInvertY: false, mouseRaw: true,

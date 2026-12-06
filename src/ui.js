@@ -1,4 +1,4 @@
-import { MODES, CATS } from './modes.js';
+import { MODES, CATS, modeOpts, optSig } from './modes.js';
 import { GAMES, WEAPON_PRESETS, AA_PRESETS, mouseDegPerCount, cm360 } from './settings.js';
 import { getRecord } from './stats.js';
 import { drawCrosshair } from './hud.js';
@@ -41,6 +41,7 @@ export const TABS = [
   {
     id: 'controller', label: 'Controller', items: [
       { type: 'padviz' },
+      { type: 'padcal' },
       { type: 'header', label: 'Look' },
       { key: 'padSpeedH', type: 'range', label: 'Horizontal turn speed', unit: '°/s', min: 30, max: 720, step: 5 },
       { key: 'padSpeedV', type: 'range', label: 'Vertical turn speed', unit: '°/s', min: 30, max: 600, step: 5 },
@@ -231,7 +232,7 @@ export class UI {
     const qa = $('#q-aa');
     for (const [k, v] of Object.entries(AA_PRESETS)) qa.append(h('option', { value: k }, v.short));
     qa.addEventListener('change', () => { this.g.setSetting('aaPreset', qa.value); this.renderModeDetail(); });
-    $('#q-modeweap').addEventListener('change', (e) => { this.g.setSetting('useModeWeapons', e.target.checked); this.renderModeDetail(); });
+    $('#q-loadout').addEventListener('change', (e) => { this.g.setSetting('useModeWeapons', !e.target.checked); this.renderModeDetail(); });
     $('#q-recoil').addEventListener('change', (e) => { this.g.setSetting('recoilEnabled', e.target.checked); this.renderModeDetail(); });
     $('#start-btn').addEventListener('click', () => this.startSelected());
     $('#menu-settings').addEventListener('click', () => this.openSettings('menu'));
@@ -255,23 +256,58 @@ export class UI {
     $('#md-cat').textContent = cat.label;
     $('#md-name').textContent = m.name;
     $('#md-desc').textContent = m.desc;
-    const usesModeWeapon = m.weapon && s.useModeWeapons;
-    const weapon = usesModeWeapon ? (m.weapon === 'beam' ? 'Beam: hold fire' : 'Laser: semi-auto') : `Loadout: ${WEAPON_PRESETS[s.weaponPreset].short}`;
-    const recoil = !usesModeWeapon && s.recoilEnabled && s.weaponPreset !== 'laser' ? 'Recoil on' : 'No recoil';
+    const trainer = !!m.weapon;
+    const usesLoadout = !trainer || !s.useModeWeapons;
+    const beam = !usesLoadout && m.weapon === 'beam';
+    const weapon = usesLoadout ? `Loadout: ${WEAPON_PRESETS[s.weaponPreset].short}` : beam ? 'Beam: hold fire' : 'Laser: one click, one shot';
+    const recoil = usesLoadout && s.recoilEnabled && s.weaponPreset !== 'laser' ? 'Recoil on' : 'No recoil';
     const tags = [m.timed ? `${s.duration}s` : 'Untimed', weapon, recoil, m.allowMove ? 'Movement on' : 'Stationary'];
     $('#md-tags').replaceChildren(...tags.map((t) => h('span', { class: 'tag' }, t)));
+
+    // Options that only this mode has (e.g. target count).
+    const opts = modeOpts(m, s);
+    const optBox = $('#md-options');
+    optBox.classList.toggle('hidden', !m.options);
+    optBox.replaceChildren(...(m.options || []).map((opt) => h('div', { class: 'md-section' },
+      h('label', {}, opt.label),
+      h('div', { class: 'chips' }, ...opt.values.map((v, i) => h('button', {
+        class: 'chip' + (opts[opt.key] === v ? ' active' : ''), 'data-opt': `${opt.key}:${v}`,
+        onclick: () => { this.g.setModeOpt(m.id, opt.key, v); this.renderModeDetail(); $(`[data-opt="${opt.key}:${v}"]`)?.focus(); },
+      }, opt.labels ? opt.labels[i] : String(v)))))));
+
     $('#md-duration').classList.toggle('hidden', !m.timed);
     document.querySelectorAll('#md-chips .chip').forEach((c) => c.classList.toggle('active', Number(c.dataset.dur) === s.duration));
+
+    // Only show weapon settings when this mode actually uses the loadout weapon.
+    $('#qr-loadout').classList.toggle('hidden', !trainer);
+    $('#qr-weapon').classList.toggle('hidden', !usesLoadout);
+    $('#qr-recoil').classList.toggle('hidden', !usesLoadout);
+    $('#q-aa-label').textContent = s.aaApplyTo === 'both' ? 'Aim assist' : 'Aim assist (controller)';
+
     const pb = $('#md-pb');
     if (!m.timed) pb.replaceChildren(h('div', { class: 'muted' }, 'Sandbox modes are not scored.'));
     else {
-      const rows = Object.keys(INPUT_LABEL).map((k) => [k, getRecord(`${m.id}|${s.duration}|${k}`)]).filter(([, r]) => r && r.best);
-      pb.replaceChildren(...(rows.length ? rows.map(([k, r]) => h('div', { class: 'pb-row' }, h('span', {}, INPUT_LABEL[k]), h('b', {}, r.best.score), h('small', {}, `${r.history.length} run${r.history.length === 1 ? '' : 's'}`))) : [h('div', { class: 'muted' }, `No ${s.duration}s runs yet.`)]));
+      const sig = optSig(m, opts);
+      const keyFor = (k) => [m.id, s.duration, k, sig].filter((x) => x !== '').join('|');
+      const rows = Object.keys(INPUT_LABEL).map((k) => [k, getRecord(keyFor(k))]).filter(([, r]) => r && r.best);
+      pb.replaceChildren(...(rows.length ? rows.map(([k, r]) => h('div', { class: 'pb-row' }, h('span', {}, INPUT_LABEL[k]), h('b', {}, r.best.score), h('small', {}, `${r.history.length} run${r.history.length === 1 ? '' : 's'}`))) : [h('div', { class: 'muted' }, `No ${s.duration}s runs with these options yet.`)]));
     }
     $('#q-weapon').value = s.weaponPreset;
     $('#q-aa').value = s.aaPreset;
-    $('#q-modeweap').checked = s.useModeWeapons;
+    $('#q-loadout').checked = !s.useModeWeapons;
     $('#q-recoil').checked = s.recoilEnabled;
+    this.renderHints(m, usesLoadout, beam);
+  }
+
+  // Footer: only the controls that matter for the selected mode.
+  renderHints(m, usesLoadout, beam) {
+    const s = this.g.settings;
+    const fire = s.padLayout === 'bumpers' ? 'R1' : 'R2', ads = s.padLayout === 'bumpers' ? 'L1' : 'L2';
+    const reload = usesLoadout && !s.infiniteAmmo;
+    const mouse = [beam ? 'hold left click to fire' : 'left click fire', s.adsEnabled && 'right click aim', m.allowMove && 'WASD move', reload && 'R reload', 'T restart', 'Esc pause'];
+    const pad = [beam ? `hold ${fire} to fire` : `${fire} fire`, s.adsEnabled && `${ads} aim`, m.allowMove && 'left stick move', reload && '□ reload', 'Create restart', 'Options pause'];
+    $('#hint-mouse').textContent = mouse.filter(Boolean).join(' · ');
+    $('#hint-pad').textContent = pad.filter(Boolean).join(' · ');
   }
 
   // ---------- settings ----------
@@ -337,6 +373,11 @@ export class UI {
       const name = h('div', { class: 'padname' });
       this.padviz = { cv, name };
       return h('div', { class: 'padbox' }, name, cv);
+    }
+    if (item.type === 'padcal') {
+      const btn = h('button', { class: 'btn', 'data-key': 'padcal', onclick: () => this.startCal() }, this.cal ? 'Measuring…' : 'Measure drift');
+      const msg = this.calMsg || 'Leave both sticks alone and press Measure. Each deadzone is then set just above where that stick rests.';
+      return h('div', { class: 'row' }, h('div', { class: 'row-label' }, 'Stick drift check', h('small', {}, msg)), btn);
     }
     if (item.type === 'crosspreview') {
       const cv = h('canvas', { class: 'crossprev', width: 240, height: 90 });
@@ -407,7 +448,8 @@ export class UI {
       if (dz > 0) { c.fillStyle = 'rgba(255,90,90,.18)'; c.beginPath(); c.arc(cx, 75, R * dz, 0, Math.PI * 2); c.fill(); }
       c.strokeStyle = 'rgba(78,240,192,.35)'; c.beginPath(); c.arc(cx, 75, R * s.padOuterDz, 0, Math.PI * 2); c.stroke();
       c.fillStyle = '#4ef0c0'; c.beginPath(); c.arc(cx + clamp(x, -1.2, 1.2) * R, 75 + clamp(y, -1.2, 1.2) * R, 6, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#8b94c0'; c.font = '12px system-ui'; c.textAlign = 'center'; c.fillText(label, cx, 146);
+      const raw = Math.hypot(x, y);
+      c.fillStyle = raw > dz ? '#ffb86b' : '#8b94c0'; c.font = '12px system-ui'; c.textAlign = 'center'; c.fillText(`${label} · ${raw.toFixed(3)}`, cx, 146);
     };
     const ax = pad ? pad.axes : [0, 0, 0, 0];
     stick(80, ax[0] || 0, ax[1] || 0, 'Left stick (move)', s.padMoveDz);
@@ -488,13 +530,39 @@ export class UI {
     if (this.current === 'menu' && this.statusT <= 0) {
       this.statusT = 0.5;
       const el = $('#pad-status');
-      el.textContent = pad ? `${this.g.input.shortPadName()} connected` : 'No controller: press any button on it';
+      el.textContent = pad ? `${this.g.input.shortPadName()} connected · ✕ select · ○ back · Options start` : 'No controller: press any button on it';
       el.classList.toggle('on', !!pad);
     }
+    if (this.cal) this.stepCal(dt, pad);
     if (this.current === 'settings') {
       if (this.padviz) this.drawPadViz(pad);
       if (this.crossPrev) this.drawCrossPreview();
     }
+  }
+
+  // ---------- stick drift calibration ----------
+  startCal() {
+    if (!this.g.input.pad) this.calMsg = 'No controller detected. Press any button on it first.';
+    else { this.cal = { t: 2, l: 0, r: 0 }; this.calMsg = 'Measuring for 2 seconds. Keep your hands off both sticks.'; }
+    this.renderTab(this.tab, 'padcal');
+  }
+
+  stepCal(dt, pad) {
+    if (!pad) { this.cal = null; this.calMsg = 'Controller disconnected while measuring.'; }
+    else {
+      const a = pad.axes;
+      this.cal.l = Math.max(this.cal.l, Math.hypot(a[0] || 0, a[1] || 0));
+      this.cal.r = Math.max(this.cal.r, Math.hypot(a[2] || 0, a[3] || 0));
+      this.cal.t -= dt;
+      if (this.cal.t > 0) return;
+      const up = (v, min) => clamp(Math.ceil((v * 1.15 + 0.02) * 200) / 200, min, 0.4);
+      const inner = up(this.cal.r, 0.03), move = up(this.cal.l, 0.08);
+      this.g.setSetting('padInnerDz', inner);
+      this.g.setSetting('padMoveDz', move);
+      this.calMsg = `Right stick rests at ${this.cal.r.toFixed(3)}, so the look deadzone is now ${inner.toFixed(3)}. Left stick rests at ${this.cal.l.toFixed(3)}, so the move deadzone is now ${move.toFixed(3)}.`;
+      this.cal = null;
+    }
+    if (this.current === 'settings' && this.tab === 'controller') this.renderTab(this.tab, 'padcal');
   }
 
   onKey(e) {
