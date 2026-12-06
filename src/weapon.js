@@ -169,6 +169,11 @@ export class Weapon {
       const e = this.pattern[Math.min(i, this.pattern.length - 1)];
       return { v: e.v * mult, h: e.h * mult };
     }
+    if (p.wPattern === 'polar') {
+      // Fixed kick size; direction = base angle off vertical (negative = left) plus a random share of the spread.
+      const a = (p.wPolarAngle + rand(-0.5, 0.5) * p.wPolarVar) * DEG;
+      return { v: p.wRecoilV * mult * Math.cos(a), h: p.wRecoilV * mult * Math.sin(a) };
+    }
     return { v: p.wRecoilV * mult * rand(0.85, 1.15), h: (p.wRecoilBias + rand(-1, 1) * p.wRecoilH) * mult };
   }
 
@@ -190,7 +195,8 @@ export class Weapon {
 
     if (s.recoilEnabled) {
       const k = this.kick(this.shotIndex);
-      const m = lerp(1, p.wAdsRecoil, this.adsProgress) * s.recoilScale;
+      const pad = g.lastInput === 'gamepad' ? 1 - s.padRecoilReduction : 1;
+      const m = lerp(1, p.wAdsRecoil, this.adsProgress) * s.recoilScale * pad;
       this.pending.p += k.v * m;
       this.pending.y += k.h * m;
     }

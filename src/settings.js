@@ -12,22 +12,26 @@ export const WEAPON_KEYS = [
   'wAuto', 'wRpm', 'wDamage', 'wHeadMult', 'wMag', 'wReload', 'wRecoilV', 'wRecoilH', 'wRecoilBias',
   'wPattern', 'wFirstShot', 'wRamp', 'wKickTime', 'wRecovery', 'wRecoverySpeed', 'wRecoveryDelay',
   'wAdsRecoil', 'wVisualKick', 'wSpreadHip', 'wSpreadAds', 'wBloom', 'wAdsZoom', 'wScope', 'wModel', 'wSound',
+  'wPolarAngle', 'wPolarVar',
 ];
 
 const BASE_W = {
   wAuto: true, wRpm: 700, wDamage: 30, wHeadMult: 1.5, wMag: 30, wReload: 2, wRecoilV: 0.4, wRecoilH: 0.15,
   wRecoilBias: 0, wPattern: 'random', wFirstShot: 1, wRamp: 0, wKickTime: 55, wRecovery: false,
   wRecoverySpeed: 8, wRecoveryDelay: 100, wAdsRecoil: 0.8, wVisualKick: 0.3, wSpreadHip: 2, wSpreadAds: 0.05,
-  wBloom: 0.1, wAdsZoom: 1.35, wScope: false, wModel: 'rifle', wSound: 'rifle',
+  wBloom: 0.1, wAdsZoom: 1.35, wScope: false, wModel: 'rifle', wSound: 'rifle', wPolarAngle: -18, wPolarVar: 30,
 };
 
 export const WEAPON_PRESETS = {
   laser: { label: 'Laser pistol: no recoil', short: 'Laser', v: { wAuto: false, wRpm: 450, wDamage: 100, wHeadMult: 1, wMag: 999, wReload: 1, wRecoilV: 0, wRecoilH: 0, wRecoilBias: 0, wFirstShot: 1, wKickTime: 30, wRecovery: true, wVisualKick: 0, wSpreadHip: 0, wSpreadAds: 0, wBloom: 0, wAdsZoom: 1.25, wModel: 'pistol', wSound: 'laser' } },
-  ar: { label: 'Assault rifle: climbs, you pull down (CoD-style)', short: 'AR', v: { wAuto: true, wRpm: 750, wDamage: 27, wHeadMult: 1.4, wMag: 30, wReload: 2.1, wRecoilV: 0.42, wRecoilH: 0.16, wRecoilBias: 0.04, wFirstShot: 0.6, wRamp: 5, wKickTime: 55, wRecovery: false, wAdsRecoil: 0.8, wVisualKick: 0.35, wSpreadHip: 2.2, wSpreadAds: 0.05, wBloom: 0.15, wAdsZoom: 1.35 } },
-  smg: { label: 'SMG: fast and jittery', short: 'SMG', v: { wAuto: true, wRpm: 900, wDamage: 21, wHeadMult: 1.25, wMag: 35, wReload: 1.8, wRecoilV: 0.3, wRecoilH: 0.26, wRecoilBias: -0.02, wFirstShot: 0.7, wRamp: 4, wKickTime: 45, wRecovery: false, wAdsRecoil: 0.85, wVisualKick: 0.25, wSpreadHip: 1.6, wSpreadAds: 0.1, wBloom: 0.12, wAdsZoom: 1.25, wModel: 'smg' } },
-  lmg: { label: 'LMG: big first kick, drifts left (BF-style)', short: 'LMG', v: { wAuto: true, wRpm: 620, wDamage: 30, wHeadMult: 1.6, wMag: 100, wReload: 4.5, wRecoilV: 0.5, wRecoilH: 0.2, wRecoilBias: -0.12, wFirstShot: 1.8, wRamp: 0, wKickTime: 70, wRecovery: false, wAdsRecoil: 0.75, wVisualKick: 0.5, wSpreadHip: 3, wSpreadAds: 0.15, wBloom: 0.08, wAdsZoom: 1.5, wModel: 'lmg' } },
+  ar: { label: 'Assault rifle: climbs, you pull down (CoD-style)', short: 'AR', v: { wAuto: true, wRpm: 750, wDamage: 27, wHeadMult: 1.4, wMag: 30, wReload: 2.1, wRecoilV: 0.55, wRecoilH: 0.2, wRecoilBias: 0.05, wFirstShot: 0.6, wRamp: 5, wKickTime: 55, wRecovery: false, wAdsRecoil: 0.8, wVisualKick: 0.35, wSpreadHip: 2.2, wSpreadAds: 0.05, wBloom: 0.15, wAdsZoom: 1.35 } },
+  smg: { label: 'SMG: fast and jittery', short: 'SMG', v: { wAuto: true, wRpm: 900, wDamage: 21, wHeadMult: 1.25, wMag: 35, wReload: 1.8, wRecoilV: 0.4, wRecoilH: 0.32, wRecoilBias: -0.02, wFirstShot: 0.7, wRamp: 4, wKickTime: 45, wRecovery: false, wAdsRecoil: 0.85, wVisualKick: 0.25, wSpreadHip: 1.6, wSpreadAds: 0.1, wBloom: 0.12, wAdsZoom: 1.25, wModel: 'smg' } },
+  // Numbers from sym.gg's Battlefield 6 data for the M4A1: 0.85° kick per shot, aimed 18° off vertical with a
+  // 30° spread of directions, recoil that recovers even while firing, and no first-shot multiplier.
+  carbine: { label: 'Carbine: polar kick, recovers while firing (BF6-style)', short: 'Carbine', v: { wAuto: true, wRpm: 900, wDamage: 25, wHeadMult: 1.34, wMag: 30, wReload: 2.2, wRecoilV: 0.85, wRecoilH: 0, wRecoilBias: 0, wPattern: 'polar', wPolarAngle: -18, wPolarVar: 30, wFirstShot: 1, wRamp: 0, wKickTime: 50, wRecovery: true, wRecoverySpeed: 4, wRecoveryDelay: 0, wAdsRecoil: 1, wVisualKick: 0.35, wSpreadHip: 2, wSpreadAds: 0.1, wBloom: 0.05, wAdsZoom: 1.35 } },
+  lmg: { label: 'LMG: big first kick, drifts left', short: 'LMG', v: { wAuto: true, wRpm: 620, wDamage: 30, wHeadMult: 1.6, wMag: 100, wReload: 4.5, wRecoilV: 0.62, wRecoilH: 0.25, wRecoilBias: -0.15, wFirstShot: 1.8, wRamp: 0, wKickTime: 70, wRecovery: false, wAdsRecoil: 0.75, wVisualKick: 0.5, wSpreadHip: 3, wSpreadAds: 0.15, wBloom: 0.08, wAdsZoom: 1.5, wModel: 'lmg' } },
   spray: { label: 'Fixed spray pattern that recovers (CS/Valorant-style)', short: 'Spray', v: { wAuto: true, wRpm: 600, wDamage: 36, wHeadMult: 3, wMag: 30, wReload: 2.5, wRecoilV: 0.55, wRecoilH: 0.35, wRecoilBias: 0, wPattern: 'fixed', wFirstShot: 1, wRamp: 0, wKickTime: 45, wRecovery: true, wRecoverySpeed: 6, wRecoveryDelay: 90, wAdsRecoil: 1, wVisualKick: 0.2, wSpreadHip: 0.4, wSpreadAds: 0.4, wBloom: 0.12, wAdsZoom: 1.15 } },
-  tactical: { label: 'Tactical rifle: semi-auto', short: 'Tactical', v: { wAuto: false, wRpm: 420, wDamage: 48, wHeadMult: 1.5, wMag: 20, wReload: 2.3, wRecoilV: 1.1, wRecoilH: 0.25, wRecoilBias: 0.05, wFirstShot: 1, wKickTime: 60, wRecovery: true, wRecoverySpeed: 9, wRecoveryDelay: 80, wAdsRecoil: 0.8, wVisualKick: 0.5, wSpreadHip: 1.5, wSpreadAds: 0, wBloom: 0.3, wAdsZoom: 2 } },
+  tactical: { label: 'Tactical rifle: semi-auto', short: 'Tactical', v: { wAuto: false, wRpm: 420, wDamage: 48, wHeadMult: 1.5, wMag: 20, wReload: 2.3, wRecoilV: 1.35, wRecoilH: 0.3, wRecoilBias: 0.05, wFirstShot: 1, wKickTime: 60, wRecovery: true, wRecoverySpeed: 9, wRecoveryDelay: 80, wAdsRecoil: 0.8, wVisualKick: 0.5, wSpreadHip: 1.5, wSpreadAds: 0, wBloom: 0.3, wAdsZoom: 2 } },
   sniper: { label: 'Sniper: bolt action, 4× scope', short: 'Sniper', v: { wAuto: false, wRpm: 45, wDamage: 120, wHeadMult: 2, wMag: 5, wReload: 3, wRecoilV: 4, wRecoilH: 0.6, wRecoilBias: 0, wFirstShot: 1, wKickTime: 80, wRecovery: true, wRecoverySpeed: 5, wRecoveryDelay: 150, wAdsRecoil: 1, wVisualKick: 1.5, wSpreadHip: 5, wSpreadAds: 0, wBloom: 0, wAdsZoom: 4, wScope: true, wModel: 'sniper', wSound: 'sniper' } },
   custom: { label: 'Custom', short: 'Custom' },
 };
@@ -71,7 +75,7 @@ export const DEFAULTS = {
   // Aim assist
   aaPreset: 'standard', aaApplyTo: 'controller', aaMaxRange: 70, aaTargetPoint: 'chest', aaShowBubble: false, ...AA_BASE,
   // Weapon
-  useModeWeapons: true, weaponPreset: 'ar', recoilEnabled: true, recoilScale: 1, spreadEnabled: true,
+  useModeWeapons: true, weaponPreset: 'ar', recoilEnabled: true, recoilScale: 1, padRecoilReduction: 0.05, spreadEnabled: true,
   infiniteAmmo: true, shakeScale: 1, ...presetWeapon('ar'),
   // Video / HUD
   fov: 103, fovType: 'horizontal', renderScale: 1, showFps: true,
@@ -89,6 +93,9 @@ export function loadSettings() {
     const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
     const s = { ...DEFAULTS };
     for (const k of Object.keys(saved)) if (k in DEFAULTS && typeof saved[k] === typeof DEFAULTS[k]) s[k] = saved[k];
+    // Presets always use their current definitions, so tuning a preset reaches people who picked it earlier.
+    if (s.weaponPreset !== 'custom' && WEAPON_PRESETS[s.weaponPreset]?.v) Object.assign(s, presetWeapon(s.weaponPreset));
+    if (AA_PRESETS[s.aaPreset]?.v) Object.assign(s, AA_BASE, AA_PRESETS[s.aaPreset].v);
     return s;
   } catch {
     return { ...DEFAULTS };
