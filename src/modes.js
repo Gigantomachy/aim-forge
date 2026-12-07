@@ -194,6 +194,7 @@ export const MODES = [
     options: [
       { key: 'speed', label: 'Speed', values: ['slow', 'normal', 'fast', 'extreme'], labels: ['Slow', 'Normal', 'Fast', 'Extreme'], default: 'normal' },
       { key: 'erratic', label: 'Erratic', values: ['smooth', 'normal', 'erratic', 'chaotic'], labels: ['Smooth', 'Normal', 'Erratic', 'Chaotic'], default: 'normal' },
+      { key: 'size', label: 'Target size', values: [22, 30, 42], labels: ['Small', 'Medium', 'Large'], default: 22 }, // radius in cm, same scale as Scatter Shot
     ],
     create(opts) {
       // Speed: m/s range (target is 13 m away, so 1 m/s is about 4.4°/s).
@@ -201,7 +202,7 @@ export const MODES = [
       // Erratic: time between direction changes (s), how hard it turns around (m/s²), chance a change is a reversal.
       const er = { smooth: [0.7, 1.8, 14, 0.75], normal: [0.25, 1.3, 30, 0.82], erratic: [0.15, 0.7, 55, 0.85], chaotic: [0.08, 0.4, 100, 0.88] }[opts.erratic] || [0.25, 1.3, 30, 0.82];
       return {
-        setup(g) { g.addTarget(new SphereTarget(g, { radius: 0.45, pos: new V3(0, 1.9, 1), invulnerable: true, mover: strafeXMover(-10, 10, speed[0], speed[1], er[0], er[1], er[2], er[3]) })); },
+        setup(g) { g.addTarget(new SphereTarget(g, { radius: opts.size / 100, pos: new V3(0, 1.9, 1), invulnerable: true, mover: strafeXMover(-10, 10, speed[0], speed[1], er[0], er[1], er[2], er[3]) })); },
         onKill() {},
         update() {},
       };
