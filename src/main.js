@@ -8,7 +8,7 @@ import { Hud } from './hud.js';
 import { UI } from './ui.js';
 import { Sfx } from './audio.js';
 import { MODES, modeOpts, optSig } from './modes.js';
-import { recordRun } from './stats.js';
+import { recordRun, addRun } from './stats.js';
 import { DEG, clamp, lerp, dirFromAngles, easeInOut } from './util.js';
 
 const BEAM_HITS_PER_SEC = 6;
@@ -408,7 +408,21 @@ class Game {
     this.hud.show(false);
     const complete = this.modeDef.timed && this.time >= this.duration - 0.05;
     const rec = complete ? recordRun(r.key, r) : null;
+    this.lastRunEntry = this.runEntry(r);
+    this.storageFull = complete ? !addRun(this.lastRunEntry) : false;
     this.ui.showResults(r, rec);
+  }
+
+  // Compact record of a finished run and the settings it was played with (for the progress charts).
+  runEntry(r) {
+    const s = this.settings, def = this.modeDef;
+    const modeWeapon = def.weapon && s.useModeWeapons ? (def.weapon === 'beam' ? 'beam' : 'laser') : null;
+    return {
+      t: r.date, m: def.id, d: this.duration, i: r.input.startsWith('pad') ? 'pad' : 'mouse',
+      aa: r.input.endsWith('+aa') ? s.aaPreset : 'off', w: modeWeapon || s.weaponPreset,
+      r: !modeWeapon && s.recoilEnabled && this.weapon.p.wRecoilV > 0 ? 1 : 0,
+      s: r.score, a: Math.round(r.acc * 1000) / 1000, k: r.kills, o: { ...(this.modeOpts || {}) },
+    };
   }
 
   quitToMenu() {

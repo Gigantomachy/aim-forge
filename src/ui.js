@@ -2,6 +2,7 @@ import { MODES, CATS, modeOpts, optSig } from './modes.js';
 import { GAMES, WEAPON_PRESETS, AA_PRESETS, mouseDegPerCount, cm360 } from './settings.js';
 import { getRecord } from './stats.js';
 import { drawCrosshair } from './hud.js';
+import { ProgressView } from './progress.js';
 import { clamp } from './util.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -179,7 +180,7 @@ export const TABS = [
 export class UI {
   constructor(game) {
     this.g = game;
-    this.screens = { menu: $('#menu'), settings: $('#settings'), pause: $('#pause'), results: $('#results') };
+    this.screens = { menu: $('#menu'), settings: $('#settings'), pause: $('#pause'), results: $('#results'), progress: $('#progress') };
     this.current = null;
     this.selected = MODES.some((m) => m.id === game.settings.lastMode) ? game.settings.lastMode : MODES[0].id;
     this.tab = 'mouse';
@@ -193,11 +194,17 @@ export class UI {
     this.buildSettings();
     this.buildPause();
     this.buildResults();
+    this.progress = new ProgressView(game);
+    $('#pg-back').addEventListener('click', () => this.closeProgress());
     document.addEventListener('mousemove', () => document.body.classList.remove('pad-nav'));
   }
 
   // ---------- screens ----------
-  hideAll() { for (const k in this.screens) this.screens[k].classList.add('hidden'); this.current = null; }
+  hideAll() {
+    for (const k in this.screens) this.screens[k].classList.add('hidden');
+    if (this.progress) this.progress.close();
+    this.current = null;
+  }
   show(name) { this.hideAll(); this.screens[name].classList.remove('hidden'); this.current = name; }
   focusFirst(sel) {
     const el = sel ? this.screens[this.current]?.querySelector(sel) : this.focusables()[0];
@@ -240,6 +247,7 @@ export class UI {
     $('#q-recoil').addEventListener('change', (e) => { this.g.setSetting('recoilEnabled', e.target.checked); this.renderModeDetail(); });
     $('#start-btn').addEventListener('click', () => this.startSelected());
     $('#menu-settings').addEventListener('click', () => this.openSettings('menu'));
+    $('#menu-progress').addEventListener('click', () => this.openProgress(this.selected));
   }
 
   select(id) {
@@ -482,6 +490,19 @@ export class UI {
     drawCrosshair(c, Math.round((cv.width * 3) / 4), Math.round(cv.height / 2), 1, this.g.settings, false);
   }
 
+  // ---------- progress ----------
+  openProgress(modeId, run) {
+    this.progressReturn = this.current === 'results' ? 'results' : 'menu';
+    this.show('progress');
+    this.progress.open(modeId, run);
+    this.focusFirst('#pg-mode');
+  }
+
+  closeProgress() {
+    if (this.progressReturn === 'results') { this.show('results'); this.focusFirst('#r-retry'); }
+    else this.showMenu();
+  }
+
   // ---------- pause / results ----------
   buildPause() {
     $('#p-resume').addEventListener('click', () => this.g.resume());
@@ -495,6 +516,7 @@ export class UI {
     $('#r-retry').addEventListener('click', () => this.g.restart());
     $('#r-settings').addEventListener('click', () => this.openSettings('results'));
     $('#r-menu').addEventListener('click', () => this.g.quitToMenu());
+    $('#r-progress').addEventListener('click', () => this.openProgress(this.g.modeDef.id, this.g.lastRunEntry));
   }
 
   showResults(r, rec) {
@@ -504,7 +526,7 @@ export class UI {
     if (rec) pbText = rec.isPB ? (rec.prevBest == null ? 'First recorded run' : `New personal best! (previous ${rec.prevBest})`) : `Personal best: ${rec.best}`;
     else pbText = r.timed ? 'Ended early, so not recorded' : 'Sandbox session, not recorded';
     const pbEl = $('#res-pb');
-    pbEl.textContent = pbText;
+    pbEl.textContent = pbText + (this.g.storageFull ? ' · Browser storage is full, so this run was not added to Progress' : '');
     pbEl.classList.toggle('pb', !!(rec && rec.isPB && rec.prevBest != null));
     const ms = (v) => (v == null ? '—' : `${Math.round(v * 1000)} ms`);
     const pct = (v) => `${(v * 100).toFixed(1)}%`;
@@ -606,7 +628,7 @@ export class UI {
     const root = this.screens[this.current];
     if (!root) return [];
     const ok = (e) => !e.disabled && e.offsetParent !== null;
-    const sel = 'button, select, input:not([tabindex="-1"])';
+    const sel = 'button, select, input:not([tabindex="-1"]), canvas[tabindex="0"]';
     // In settings, tabs are switched with L1/R1, so D-pad only walks the controls, then Done / Reset.
     if (this.current === 'settings') return [...$('#settings-content').querySelectorAll(sel), $('#settings-back'), $('#settings-reset')].filter(ok);
     return [...root.querySelectorAll(sel)].filter(ok);
@@ -628,6 +650,7 @@ export class UI {
   }
 
   adjust(el, delta) {
+    if (el.id === 'pg-canvas') { this.progress.step(Math.sign(delta)); return true; }
     if (el.type === 'range') {
       const st = Number(el.step) || 1;
       el.value = clamp(Number(el.value) + delta * st, Number(el.min), Number(el.max));
@@ -658,5 +681,6 @@ export class UI {
     if (this.current === 'settings') this.closeSettings();
     else if (this.current === 'pause') this.g.resume();
     else if (this.current === 'results') this.g.quitToMenu();
+    else if (this.current === 'progress') this.closeProgress();
   }
 }

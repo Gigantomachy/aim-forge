@@ -35,6 +35,7 @@
     <header class="top">
       <div class="logo"><span class="tri"></span>AIM<b>FORGE</b></div>
       <div class="pad-status" id="pad-status"></div>
+      <button id="menu-progress" class="btn">Progress</button>
       <button id="menu-settings" class="btn">Settings</button>
     </header>
     <div class="menu-body">
@@ -104,8 +105,44 @@
     <div id="res-hist" class="res-hist"></div>
     <div class="res-btns">
       <button id="r-retry" class="btn primary">Retry</button>
+      <button id="r-progress" class="btn">Progress</button>
       <button id="r-settings" class="btn">Settings</button>
       <button id="r-menu" class="btn ghost">Menu</button>
+    </div>
+  </div>
+</div>
+<div id="progress" class="screen hidden">
+  <div class="panel progress-panel">
+    <header class="top">
+      <h2>Progress</h2>
+      <div class="spacer"></div>
+      <span id="pg-note" class="pg-note"></span>
+      <button id="pg-export" class="btn ghost">Export backup</button>
+      <button id="pg-import" class="btn ghost">Import backup</button>
+      <input type="file" id="pg-file" accept=".json,application/json" hidden>
+      <button id="pg-back" class="btn primary">Done</button>
+    </header>
+    <div class="pg-body">
+      <div class="pg-row">
+        <label class="pg-ctl"><span>Mode</span><select id="pg-mode"></select></label>
+        <div class="chips pg-range" id="pg-range"></div>
+        <label class="pg-ctl"><span>Points</span><select id="pg-unit"></select></label>
+        <label class="pg-ctl"><span>Show</span><select id="pg-metric"><option value="avg">Average score</option><option value="best">Best score</option></select></label>
+      </div>
+      <div class="pg-row" id="pg-filters"></div>
+      <div class="pg-fixed" id="pg-fixed"></div>
+      <div class="pg-tiles" id="pg-tiles"></div>
+      <figure class="pg-chart">
+        <figcaption id="pg-title"></figcaption>
+        <div class="pg-legend" id="pg-legend"></div>
+        <div class="pg-canvas-wrap">
+          <canvas id="pg-canvas" tabindex="0" role="img"></canvas>
+          <div id="pg-tip" class="pg-tip hidden"></div>
+          <div id="pg-empty" class="pg-empty hidden"></div>
+        </div>
+        <div class="pg-foot"><button id="pg-tablebtn" class="btn ghost">Show table</button><span class="muted">Hover the chart, or focus it and use ◀ ▶, to read values</span></div>
+        <div id="pg-table" class="pg-table hidden"></div>
+      </figure>
     </div>
   </div>
 </div>

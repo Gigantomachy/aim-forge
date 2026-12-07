@@ -9,7 +9,7 @@ Besides the usual click-timing, switching and tracking drills, it simulates what
 1. Download `AimForge.html` and open it in **Chrome or Edge**.
 2. If you're using a controller (DualSense, Xbox, etc.), plug it in and press any button so the browser detects it.
 
-Settings and personal bests are saved in your browser.
+Settings, personal bests and every finished run are saved in your browser. **Progress** (main menu or results screen) charts your scores over a week, month, quarter, year or all time, split by the settings you played with. Use **Export backup** there to keep a copy, since clearing browser data erases it.
 
 | | Mouse + keyboard | Controller |
 |---|---|---|
